@@ -1,0 +1,262 @@
+
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace WindowsFormsApplication1
+{
+    // Interfaces and abstract classes
+    public interface IEstateOperation
+    {
+        string GetInfo();
+        bool Validate();
+        string Id { get; }
+    }
+
+    public abstract class PropertyBase : IEstateOperation
+    {
+        private string id;
+        private string type;
+        private string location;
+
+        public string Id => id;
+        public string Type => type;
+        public string Location => location;
+
+        protected PropertyBase(string id, string type, string location)
+        {
+            this.id = id;
+            this.type = type;
+            this.location = location;
+        }
+
+        public abstract string GetDetailedInfo();
+
+        public virtual string GetInfo()
+        {
+            return $"Property ID: {id}, Type: {type}, Location: {location}";
+        }
+
+        public virtual bool Validate()
+        {
+            return DataValidator.IsValidId(id) &&
+                   !string.IsNullOrEmpty(type) &&
+                   !string.IsNullOrEmpty(location);
+        }
+
+        public virtual string Status { get; protected set; }
+    }
+
+    // Delegates and EventArgs
+    public delegate void NotificationHandler(string message, string source);
+
+    public class EstateOperationEventArgs : EventArgs
+    {
+        public string Message { get; }
+        public DateTime Timestamp { get; }
+
+        public EstateOperationEventArgs(string message)
+        {
+            Message = message;
+            Timestamp = DateTime.Now;
+        }
+    }
+
+    // Person hierarchy
+    public abstract class Person
+    {
+        private string firstName;
+        private string lastName;
+
+        public string FirstName => firstName;
+        public string LastName => lastName;
+
+        protected Person(string first, string last)
+        {
+            firstName = first;
+            lastName = last;
+        }
+
+        public virtual string GetFullName()
+        {
+            return $"{FirstName} {LastName}";
+        }
+
+        public abstract string GetRole();
+    }
+
+    // Concrete classes
+    public class DateC : IEstateOperation
+    {
+        private string id;
+        private string date;
+
+        public event NotificationHandler OnDateChanged;
+
+        public string Id => id;
+        public string Date => date;
+
+        public DateC(string id, string date)
+        {
+            if (!DataValidator.IsValidId(id))
+                throw new ArgumentException("Invalid ID");
+
+            this.id = id;
+            this.date = date;
+        }
+
+        public void SetDate(string newDate)
+        {
+            string oldDate = date;
+            date = newDate;
+            OnDateChanged?.Invoke($"Date changed from {oldDate} to {newDate}", "DateC");
+        }
+
+        public string GetInfo()
+        {
+            return $"Date ID: {id}, Date: {date}";
+        }
+
+        public bool Validate()
+        {
+            return DataValidator.IsValidId(id) && !string.IsNullOrEmpty(date);
+        }
+
+        public override string ToString()
+        {
+            return GetInfo();
+        }
+    }
+
+    public class Estate : PropertyBase
+    {
+        private string statue;
+        private static int totalEstates = 0;
+
+        public static int TotalEstates => totalEstates;
+
+        public event NotificationHandler OnStatueChanged;
+
+        public override string Status => statue;
+
+        public Estate(string id, string type, string location) : base(id, type, location)
+        {
+            totalEstates++;
+        }
+
+        public void SetStatue(string newStatue)
+        {
+            string oldStatue = statue;
+            statue = newStatue;
+            OnStatueChanged?.Invoke($"Estate statue changed from {oldStatue} to {newStatue}", "Estate");
+        }
+
+        public override string GetDetailedInfo()
+        {
+            return $"Estate Details - ID: {Id}, Type: {Type}, Location: {Location}, Status: {statue}";
+        }
+
+        public override string GetInfo()
+        {
+            return base.GetInfo() + $", Status: {statue}";
+        }
+
+        public override bool Validate()
+        {
+            return base.Validate() && !string.IsNullOrEmpty(statue);
+        }
+
+        public string PrintInfo()
+        {
+            return $"\nThe estate type is: {Type}, Statue: {statue}, ID: {Id}, Location: {Location}\n";
+        }
+    }
+
+    public class Customer : Person
+    {
+        private string phone;
+        private DateC date;
+
+        public event NotificationHandler OnCustomerUpdated;
+
+        public string Phone => phone;
+        public DateC Date => date;
+
+        public Customer(string first, string last, string phone) : base(first, last)
+        {
+            if (!DataValidator.IsValidPhone(phone))
+                throw new ArgumentException("Invalid phone number");
+
+            this.phone = phone;
+            OnCustomerUpdated?.Invoke($"Customer created: {GetFullName()}", "Customer");
+        }
+
+        public void SetDate(DateC newDate)
+        {
+            date = newDate;
+            OnCustomerUpdated?.Invoke($"Date set for customer: {GetFullName()}", "Customer");
+        }
+
+        public override string GetRole()
+        {
+            return "Customer";
+        }
+
+        public string GetCustomerInfo()
+        {
+            return $"Customer: {GetFullName()}, Phone: {phone}, Date: {(date != null ? date.Date : "No date set")}";
+        }
+    }
+
+    public class Worker : Person
+    {
+        private List<Estate> estatesList;
+        private List<DateC> datesList;
+        private string id;
+        private static int totalWorkers = 0;
+
+        public static int TotalWorkers => totalWorkers;
+
+        public event NotificationHandler OnEstateAdded;
+        public event NotificationHandler OnDateAdded;
+
+        public string WorkerId => id;
+
+        public Worker(string first, string last, string id) : base(first, last)
+        {
+            if (!DataValidator.IsValidId(id))
+                throw new ArgumentException("Invalid worker ID");
+
+            this.id = id;
+            totalWorkers++;
+        }
+
+        public List<Estate> GetEstateList() => estatesList;
+        public List<DateC> GetDateList() => datesList;
+
+        public override string GetRole()
+        {
+            return "Worker";
+        }
+
+        public string PrintWorkerInfo()
+        {
+            string info = $"Worker Info: Name: {GetFullName()}, ID: {id}";
+
+            if (estatesList == null || estatesList.Count == 0)
+                info += "\nNo estates for this worker";
+            else
+                foreach (var estate in estatesList)
+                    info += estate.PrintInfo();
+
+            if (datesList == null || datesList.Count == 0)
+                info += "\nNo dates for this worker";
+            else
+                foreach (var date in datesList)
+                    info += $"\nDate: {date.GetInfo()}";
+
+            return info;
+        }
+    }
+}
